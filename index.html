@@ -120,7 +120,7 @@
       ><span>スライダーの年に存在した河川・水路を表示</span>
     </div>
     <div id="timeline-panel">
-      <div id="year-display">1600年</div>
+      <div id="year-display">1590年</div>
       <input
         id="year-slider"
         type="range"
@@ -130,19 +130,19 @@
         value="1600"
       />
       <div id="year-labels">
-        <span>1600</span><span>1800</span><span>2000</span><span>2026</span>
+        <span>1590</span><span>1800</span><span>2000</span><span>2026</span>
       </div>
     </div>
     <script>
       mapboxgl.accessToken = "pk.eyJ1IjoiYmFjaDk5MDk5IiwiYSI6ImNtOW0xMGUyaDAydGMya3B4eWVsNXppdXoifQ.KQXnxzenDLycdOTlm3Oulg";
       const STYLE_URL = "mapbox://styles/bach99099/cmxilg6nx001r01sndjgl4wu4";
       const RIVER_LAYER_ID = "e-t-river";
-      const MIN_YEAR = 1600;
+      const MIN_YEAR = 1590;
       const map = new mapboxgl.Map({
         container: "map",
         style: STYLE_URL,
         center: [139.76, 35.68],
-        zoom: 11.5,
+        zoom: 13,
         config: {
           basemap: {
             showRoadsAndTransit: false,
