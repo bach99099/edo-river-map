@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>江戸・東京 河川変遷マップ</title>
+
+  <link
+    href="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.css"
+    rel="stylesheet"
+  >
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.36.0/mapbox-gl.js"></script>
+
+  <style>
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      font-family: sans-serif;
+    }
+
+    #map {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+    }
+
+    #title-panel {
+      position: absolute;
+      z-index: 10;
+      top: 20px;
+      left: 20px;
+      padding: 10px 13px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+
+    #title-panel strong {
+      display: block;
+      font-size: 16px;
+    }
+
+    #title-panel span {
+      color: #666;
+      font-size: 11px;
+    }
+
+    #timeline-panel {
+      position: absolute;
+      z-index: 10;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      width: min(720px, calc(100% - 60px));
+      box-sizing: border-box;
+      padding: 14px 22px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.95);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    #year-display {
+      margin-bottom: 8px;
+      text-align: center;
+      font-size: 26px;
+      font-weight: bold;
+    }
+
+    #year-slider {
+      width: 100%;
+      cursor: pointer;
+    }
+
+    #year-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 5px;
+      color: #666;
+      font-size: 11px;
+    }
+
+    .river-popup {
+      min-width: 260px;
+      max-width: 390px;
+      padding: 2px 3px;
+      font-family: sans-serif;
+    }
+
+    .river-popup-title {
+      margin-bottom: 10px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid #ccc;
+      color: #222;
+      font-size: 17px;
+      font-weight: bold;
+      line-height: 1.35;
+    }
+
+    .river-popup-years {
+      margin-left: 8px;
+      color: #888;
+      font-size: 13px;
+      font-weight: normal;
+      white-space: nowrap;
+    }
+
+    .river-popup-description {
+      color: #222;
+      font-size: 14px;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 680px) {
+      #title-panel {
+        top: 10px;
+        left: 10px;
+      }
+
+      #timeline-panel {
+        width: calc(100% - 24px);
+        bottom: 12px;
+        padding: 12px 16px 10px;
+      }
+
+      #year-display {
+        font-size: 22px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="map"></div>
+
+  <div id="title-panel">
+    <strong>江戸・東京 河川変遷</strong>
+    <span>スライダーの年に存在した河川・水路を表示</span>
+  </div>
+
+  <div id="timeline-panel">
+    <div id="year-display">1600年</div>
+
+    <input
+      id="year-slider"
+      type="range"
+      min="1600"
+      max="2026"
+      step="1"
+      value="1600"
+    >
+
+    <div id="year-labels">
+      <span>1600</span>
+      <span>1800</span>
+      <span>2000</span>
+      <span>2026</span>
+    </div>
+  </div>
+
+  <script>
+    // --------------------------------------------------
+    // Mapbox設定
+    // --------------------------------------------------
+    mapboxgl.accessToken = 'pk.eyJ1IjoiYmFjaDk5MDk5IiwiYSI6ImNteDRrYzdnbDA2bmYyeHM1ZmZkZWt4bmgifQ.NOlOUREJKWrEzh2iknOosA';
+
+    // e-t-river を含む、Publish済みのStyle URLに置き換えてください。
+    const STYLE_URL =
+      'mapbox://styles/bach99099/cmx4hm5bf005w01sxgrcy4lal';
+
+    const RIVER_LAYER_ID = 'e-t-river';
+
+    // --------------------------------------------------
+    // 年代設定
+    //
+    // year_cst = 1000 は「1600年以前から存在」として扱います。
+    // そのためスライダーの開始年は1600年で問題ありません。
+    // year_end = 9999 は「現在まで存続」です。
+    // --------------------------------------------------
+    const MIN_YEAR = 1600;
+    const MAX_YEAR = 2026;
+
+    let currentYear = MIN_YEAR;
+
+    const map = new mapboxgl.Map({
+      container: 'map',
+      style: STYLE_URL,
+      center: [139.76, 35.68],
+      zoom: 11.5
+    });
+
+    map.addControl(
+      new mapboxgl.NavigationControl(),
+      'top-right'
+    );
+
+    const yearSlider =
+      document.getElementById('year-slider');
+
+    const yearDisplay =
+      document.getElementById('year-display');
+
+    // --------------------------------------------------
+    // HTMLエスケープ
+    // --------------------------------------------------
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    // --------------------------------------------------
+    // 指定年に存在する河川だけ表示
+    //
+    // 条件：
+    //   year_cst <= 選択年
+    //   year_end >= 選択年
+    //
+    // year_cst = 1000 の河川も、1600年以降の表示では
+    // 1000 <= 選択年となるため正しく表示されます。
+    // --------------------------------------------------
+    function applyYearFilter(year) {
+      currentYear = Number(year);
+
+      yearDisplay.textContent =
+        `${currentYear}年`;
+
+      if (!map.getLayer(RIVER_LAYER_ID)) {
+        console.warn(
+          `河川レイヤーが見つかりません: ${RIVER_LAYER_ID}`
+        );
+        return;
+      }
+
+      map.setFilter(
+        RIVER_LAYER_ID,
+        [
+          'all',
+          [
+            '<=',
+            ['to-number', ['get', 'year_cst']],
+            currentYear
+          ],
+          [
+            '>=',
+            ['to-number', ['get', 'year_end']],
+            currentYear
+          ]
+        ]
+      );
+    }
+
+    // --------------------------------------------------
+    // ポップアップ用の年代文字列
+    // --------------------------------------------------
+    function getYearRange(properties) {
+      const startYear =
+        properties.year_cst ?? '';
+
+      const rawEndYear =
+        properties.year_end ?? '';
+
+      let displayStartYear = '';
+      let displayEndYear = '';
+
+      if (startYear !== '') {
+        const startNumber = Number(startYear);
+
+        // year_cst = 1000 は実年代ではなく、
+        // 「1600年以前から存在」の管理値として扱います。
+        displayStartYear = startNumber === 1000
+          ? '1600年以前'
+          : String(startYear);
+      }
+
+      if (rawEndYear !== '') {
+        displayEndYear = String(rawEndYear) === '9999'
+          ? '現在'
+          : String(rawEndYear);
+      }
+
+      if (displayStartYear && displayEndYear) {
+        return `${displayStartYear}-${displayEndYear}`;
+      }
+
+      if (displayStartYear) {
+        return `${displayStartYear}-`;
+      }
+
+      if (displayEndYear) {
+        return `-${displayEndYear}`;
+      }
+
+      return '';
+    }
+
+    // --------------------------------------------------
+    // 河川クリック
+    // --------------------------------------------------
+    function showRiverPopup(event) {
+      if (!map.getLayer(RIVER_LAYER_ID)) {
+        return;
+      }
+
+      // 細いラインをクリックしやすくするため周囲5pxを検索。
+      const tolerance = 5;
+      const searchBox = [
+        [event.point.x - tolerance, event.point.y - tolerance],
+        [event.point.x + tolerance, event.point.y + tolerance]
+      ];
+
+      const features = map.queryRenderedFeatures(
+        searchBox,
+        {
+          layers: [RIVER_LAYER_ID]
+        }
+      );
+
+      if (features.length === 0) {
+        return;
+      }
+
+      const properties =
+        features[0].properties || {};
+
+      const riverName =
+        properties.W05_004 || '河川・水路';
+
+      const yearRange =
+        getYearRange(properties);
+
+      const gaiyou =
+        properties.gaiyou || '概要情報なし';
+
+      const yearHtml = yearRange
+        ? `
+          <span class="river-popup-years">
+            ${escapeHtml(yearRange)}
+          </span>
+        `
+        : '';
+
+      const popupHtml = `
+        <div class="river-popup">
+          <div class="river-popup-title">
+            ${escapeHtml(riverName)}${yearHtml}
+          </div>
+
+          <div class="river-popup-description">
+            ${escapeHtml(gaiyou)}
+          </div>
+        </div>
+      `;
+
+      new mapboxgl.Popup({
+        maxWidth: '420px'
+      })
+        .setLngLat(event.lngLat)
+        .setHTML(popupHtml)
+        .addTo(map);
+    }
+
+    // --------------------------------------------------
+    // 初期化
+    // --------------------------------------------------
+    map.on('load', () => {
+      applyYearFilter(MIN_YEAR);
+
+      yearSlider.addEventListener(
+        'input',
+        (event) => {
+          applyYearFilter(event.target.value);
+        }
+      );
+
+      map.on('click', (event) => {
+        showRiverPopup(event);
+      });
+
+      map.on('mousemove', (event) => {
+        if (!map.getLayer(RIVER_LAYER_ID)) {
+          map.getCanvas().style.cursor = '';
+          return;
+        }
+
+        const tolerance = 4;
+        const searchBox = [
+          [
+            event.point.x - tolerance,
+            event.point.y - tolerance
+          ],
+          [
+            event.point.x + tolerance,
+            event.point.y + tolerance
+          ]
+        ];
+
+        const features = map.queryRenderedFeatures(
+          searchBox,
+          {
+            layers: [RIVER_LAYER_ID]
+          }
+        );
+
+        map.getCanvas().style.cursor =
+          features.length > 0
+            ? 'pointer'
+            : '';
+      });
+    });
+  </script>
+</body>
+</html>
