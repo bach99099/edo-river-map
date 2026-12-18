@@ -140,7 +140,7 @@
   </div>
 
   <div id="timeline-panel">
-    <div id="year-display">1590年</div>
+    <div id="year-display">1590年　天正18年</div>
 
     <input
       id="year-slider"
@@ -167,7 +167,7 @@
 
     // e-t-river と map-wa-* を含む Publish 済み Style URL に置換。
     const STYLE_URL =
-      'mapbox://styles/bach99099/cmxilg6nx001r01sndjgl4wu4';
+      'mapbox://styles/bach99099/cmxilg6nx001r01sndjgl4wu4/draft';
 
     const RIVER_LAYER_ID = 'e-t-river';
 
@@ -317,14 +317,47 @@
       );
     }
 
+      // --------------------------------------------------
+      // 元号データ（japanese_eras.csv）
+      // CSV読み込みに失敗しても地図機能は維持します。
+      // --------------------------------------------------
+      let japaneseEras = [];
+      function getJapaneseEra(year) {
+        const era = japaneseEras.findLast(
+          item => year >= item.start_year
+        );
+        if (!era) return '';
+        const eraYear = year - era.start_year + 1;
+        return `${era.era}${eraYear === 1 ? '元' : eraYear}年`;
+      }
+      async function loadJapaneseEras() {
+        try {
+          const response = await fetch('./japanese_eras.csv');
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const text = (await response.text()).replace(/^\uFEFF/, '');
+          const lines = text.trim().split(/\r?\n/).slice(1);
+          const parsed = lines.map(line => {
+            const [startYear, era] = line.split(',');
+            return { start_year: Number(startYear), era: era?.trim() };
+          }).filter(item => Number.isInteger(item.start_year) && item.era);
+          if (!parsed.length) throw new Error('元号データが空です');
+          japaneseEras = parsed.sort((a, b) => a.start_year - b.start_year);
+          updateYearDisplay(currentYear);
+        } catch (error) {
+          console.warn('元号CSVを読み込めませんでした:', error);
+        }
+      }
+      function updateYearDisplay(year) {
+        const eraText = getJapaneseEra(year);
+        yearDisplay.textContent = `${year}年${eraText ? '　' + eraText : ''}`;
+      }
     // --------------------------------------------------
     // 年代全体を更新
     // --------------------------------------------------
     function applyYear(year) {
       currentYear = Number(year);
 
-      yearDisplay.textContent =
-        `${currentYear}年`;
+      updateYearDisplay(currentYear);
 
       applyCoastline(currentYear);
       applyRiverFilter(currentYear);
@@ -446,6 +479,7 @@
     // --------------------------------------------------
     map.on('load', () => {
       applyYear(MIN_YEAR);
+      loadJapaneseEras();
 
       yearSlider.addEventListener(
         'input',
