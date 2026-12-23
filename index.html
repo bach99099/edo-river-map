@@ -68,6 +68,16 @@
       font-weight: bold;
     }
 
+      #historical-events {
+        min-height: 2.8em;
+        margin: 0 0 9px;
+        text-align: center;
+        font-size: 14px;
+        line-height: 1.4;
+        color: #333;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
     #year-slider {
       width: 100%;
       cursor: pointer;
@@ -142,6 +152,7 @@
   <div id="timeline-panel">
     <div id="year-display">1590年　天正18年</div>
 
+    <div id="historical-events" aria-live="polite"></div>
     <input
       id="year-slider"
       type="range"
@@ -185,7 +196,7 @@
       { year: 1614, layerId: 'map-wa-1614' },
       { year: 1632, layerId: 'map-wa-1632' },
       { year: 1658, layerId: 'map-wa-1658' },
-      { year: 1671, layerId: 'map-wa-1671' },     
+      { year: 1671, layerId: 'map-wa-1671' },      
       { year: 1862, layerId: 'map-wa-1862' },
       { year: 1907, layerId: 'map-wa-1907' }
     ];
@@ -227,6 +238,76 @@
       document.getElementById('year-display');
 
     // --------------------------------------------------
+      const historicalEventsDisplay =
+        document.getElementById('historical-events');
+      let historicalEvents = [];
+
+      // CSV解析（引用符で囲まれたカンマ・改行にも対応）
+      function parseCsv(text) {
+        const rows = [];
+        let row = [], field = '', quoted = false;
+        text = text.replace(/^\\uFEFF/, '');
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (ch === '"') {
+            if (quoted && text[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else {
+              quoted = !quoted;
+            }
+          } else if (ch === ',' && !quoted) {
+            row.push(field);
+            field = '';
+          } else if ((ch === '\\n' || ch === '\\r') && !quoted) {
+            if (ch === '\\r' && text[i + 1] === '\\n') i++;
+            row.push(field);
+            if (row.some(value => value.trim() !== '')) rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+        row.push(field);
+        if (row.some(value => value.trim() !== '')) rows.push(row);
+        return rows;
+      }
+
+      function updateHistoricalEvents(year) {
+        const matching = historicalEvents.filter(
+          item => item.start <= year && year <= item.end
+        );
+        historicalEventsDisplay.textContent = matching
+          .map(item => item.text).join('\\n');
+      }
+
+      async function loadHistoricalEvents() {
+        try {
+          const response = await fetch('./historical_events.csv');
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const rows = parseCsv(await response.text());
+          const headers = (rows.shift() || []).map(v => v.trim().toLowerCase());
+          const startIndex = headers.indexOf('start');
+          const endIndex = headers.indexOf('end');
+          const textIndex = headers.indexOf('text');
+          if ([startIndex, endIndex, textIndex].includes(-1)) {
+            throw new Error('CSVには start,end,text の列が必要です');
+          }
+          historicalEvents = rows.map(row => ({
+            start: Number((row[startIndex] || '').trim()),
+            end: Number((row[endIndex] || '').trim()),
+            text: (row[textIndex] || '').trim()
+          })).filter(item =>
+            Number.isInteger(item.start) &&
+            Number.isInteger(item.end) &&
+            item.start <= item.end && item.text
+          );
+          updateHistoricalEvents(currentYear);
+        } catch (error) {
+          console.warn('出来事CSVを読み込めませんでした:', error);
+        }
+      }
     // HTML エスケープ
     // --------------------------------------------------
     function escapeHtml(value) {
@@ -352,9 +433,9 @@
     function applyYear(year) {
       currentYear = Number(year);
 
-      updateYearDisplay(currentYear);
-
-      applyCoastline(currentYear);
+        updateYearDisplay(currentYear);
+        updateHistoricalEvents(currentYear);
+        applyCoastline(currentYear);
       applyRiverFilter(currentYear);
     }
 
@@ -452,6 +533,7 @@
     map.on('load', () => {
       applyYear(MIN_YEAR);
       loadJapaneseEras();
+        loadHistoricalEvents();
 
       yearSlider.addEventListener(
         'input',
