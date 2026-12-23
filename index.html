@@ -259,8 +259,8 @@
           } else if (ch === ',' && !quoted) {
             row.push(field);
             field = '';
-          } else if ((ch === '\\n' || ch === '\\r') && !quoted) {
-            if (ch === '\\r' && text[i + 1] === '\\n') i++;
+          } else if ((ch === '\n' || ch === '\r') && !quoted) {
+            if (ch === '\r' && text[i + 1] === '\n') i++;
             row.push(field);
             if (row.some(value => value.trim() !== '')) rows.push(row);
             row = [];
@@ -279,7 +279,7 @@
           item => item.start <= year && year <= item.end
         );
         historicalEventsDisplay.textContent = matching
-          .map(item => item.text).join('\\n');
+          .map(item => item.text).join('\n');
       }
 
       async function loadHistoricalEvents() {
