@@ -37,6 +37,17 @@
       box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
     }
 
+    #highway-control {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 9px;
+      font-size: 13px;
+      color: #222;
+      cursor: pointer;
+      user-select: none;
+    }
+    #highway-toggle { accent-color: #365dc5; width: 17px; height: 17px; }
     #title-panel strong {
       display: block;
       font-size: 16px;
@@ -147,6 +158,10 @@
   <div id="title-panel">
     <strong>江戸・東京 河川・海岸線変遷</strong>
     <span>スライダーの年に存在した河川・水路と海岸線を表示</span>
+    <label id="highway-control" for="highway-toggle">
+      <input id="highway-toggle" type="checkbox">
+      高速道路を表示
+    </label>
   </div>
 
   <div id="timeline-panel">
@@ -174,13 +189,16 @@
     // --------------------------------------------------
     // Mapbox 設定
     // --------------------------------------------------
-    mapboxgl.accessToken = 'pk.eyJ1IjoiYmFjaDk5MDk5IiwiYSI6ImNteDRrYzdnbDA2bmYyeHM1ZmZkZWt4bmgifQ.NOlOUREJKWrEzh2iknOosA';
+    mapboxgl.accessToken = 'pk.e5IiwiYSI6ImNteDRrYzdnbDA2bmYyeHM1ZmZkZWt4bmgifQ.NOlOUREJKWrEzh2iknOosA';
 
     // e-t-river と map-wa-* を含む Publish 済み Style URL に置換。
     const STYLE_URL =
       'mapbox://styles/bach99099/cmxilg6nx001r01sndjgl4wu4/draft';
 
     const RIVER_LAYER_ID = 'e-t-river';
+    const HIGHWAY_LAYER_ID = 't-highway';
+    const HIGHWAY_START_KEY = 'N06_002';
+    const HIGHWAY_END_KEY = 'N06_003';
 
     // --------------------------------------------------
     // 海岸線ポリゴン
@@ -196,11 +214,10 @@
       { year: 1614, layerId: 'map-wa-1614' },
       { year: 1632, layerId: 'map-wa-1632' },
       { year: 1658, layerId: 'map-wa-1658' },
-      { year: 1671, layerId: 'map-wa-1671' },   
-      { year: 1713, layerId: 'map-wa-1713' }, 
+      { year: 1671, layerId: 'map-wa-1671' },      
       { year: 1862, layerId: 'map-wa-1862' },
       { year: 1907, layerId: 'map-wa-1907' },
-      { year: 1930, layerId: 'map-wa-1930' }
+      { year: 1930, layerId: 'map-wa-1930' },
     ];
 
     const MIN_YEAR = 1590;
@@ -238,6 +255,7 @@
 
     const yearDisplay =
       document.getElementById('year-display');
+    const highwayToggle = document.getElementById('highway-toggle');
 
     // --------------------------------------------------
       const historicalEventsDisplay =
@@ -364,6 +382,10 @@
       if (map.getLayer(RIVER_LAYER_ID)) {
         map.moveLayer(RIVER_LAYER_ID);
       }
+      // 高速道路は海岸線より前面に表示する。
+      if (map.getLayer(HIGHWAY_LAYER_ID)) {
+        map.moveLayer(HIGHWAY_LAYER_ID);
+      }
     }
 
     // --------------------------------------------------
@@ -385,6 +407,25 @@
         ['>=', ['to-number', ['get', endKey]], year]
       ];
     }
+    // 高速道路: 開始年 <= 選択年 <= 終了年（両端を含む）。
+    // 属性は元の N06_002 / N06_003 をそのまま使用。
+    function applyHighwayFilter(year) {
+      if (!map.getLayer(HIGHWAY_LAYER_ID)) {
+        console.warn(`高速道路レイヤーが見つかりません: ${HIGHWAY_LAYER_ID}`);
+        highwayToggle.disabled = true;
+        return;
+      }
+      highwayToggle.disabled = false;
+      map.setFilter(HIGHWAY_LAYER_ID, riverPeriodFilter(
+        HIGHWAY_START_KEY, HIGHWAY_END_KEY, year
+      ));
+      map.setLayoutProperty(
+        HIGHWAY_LAYER_ID,
+        'visibility',
+        highwayToggle.checked ? 'visible' : 'none'
+      );
+    }
+
     function applyRiverFilter(year) {
       if (!map.getLayer(RIVER_LAYER_ID)) {
         console.warn(`河川レイヤーが見つかりません: ${RIVER_LAYER_ID}`);
@@ -533,6 +574,9 @@
     // 初期化
     // --------------------------------------------------
     map.on('load', () => {
+      highwayToggle.addEventListener('change', () => {
+        applyHighwayFilter(currentYear);
+      });
       applyYear(MIN_YEAR);
       loadJapaneseEras();
         loadHistoricalEvents();
