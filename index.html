@@ -189,7 +189,7 @@
     // --------------------------------------------------
     // Mapbox 設定
     // --------------------------------------------------
-    mapboxgl.accessToken = 'pk.eyJ1IjoiYmFjaDk5MDk5IiwiYSI6ImNteDRrYzdnbDA2bmYyeHM1ZmZkZWt4bmgifQ.NOlOUREJKWrEzh2iknOosA';
+    mapboxgl.accessToken = 'pk.eyJ1IjoiYmFjaDk5MDk5IiwiYSI6ImNtOW0xMGUyaDAydGMya3B4eWVsNXppdXoifQ.KQXnxzenDLycdOTlm3Oulg';
 
     // e-t-river と map-wa-* を含む Publish 済み Style URL に置換。
     const STYLE_URL =
@@ -476,10 +476,12 @@
     function applyYear(year) {
       currentYear = Number(year);
 
-        updateYearDisplay(currentYear);
-        updateHistoricalEvents(currentYear);
-        applyCoastline(currentYear);
+      updateYearDisplay(currentYear);
+      updateHistoricalEvents(currentYear);
+
+      applyCoastline(currentYear);
       applyRiverFilter(currentYear);
+      applyHighwayFilter(currentYear);
     }
 
     // --------------------------------------------------
